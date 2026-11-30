@@ -1,0 +1,67 @@
+{% extends "studio/base.html" %}
+{% load static studio_extras %}
+{% block title %}PIXELFORGE · History{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Processing history</h1>
+    <p>{{ total }} image{{ total|pluralize }} stored on this machine. Open one to see its full pipeline.</p>
+  </div>
+  {% if total %}
+  <form method="post" action="{% url 'studio:clear' %}" onsubmit="return confirm('Delete every image and its results from this machine?');">
+    {% csrf_token %}<button class="btn danger" type="submit">Clear all history</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search by file name" aria-label="Search by file name">
+    <select name="status" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      <option value="done" {% if status == 'done' %}selected{% endif %}>Finished</option>
+      <option value="processing" {% if status == 'processing' %}selected{% endif %}>Processing</option>
+      <option value="failed" {% if status == 'failed' %}selected{% endif %}>Failed</option>
+    </select>
+    <button class="btn" type="submit">Apply</button>
+    {% if q or status %}<a class="btn" href="{% url 'studio:history' %}">Reset</a>{% endif %}
+  </form>
+
+  {% if page.object_list %}
+  <div class="hhead"><span></span><span>File</span><span>Size</span><span>Quality</span><span>Steps</span><span>Time</span><span></span></div>
+  {% for j in page.object_list %}
+  <div class="hrow">
+    <a class="t" href="{% url 'studio:job' j.pk %}" aria-hidden="true" tabindex="-1">{% if j.thumbnail %}<img src="{% url 'studio:image' j.pk 'thumb' %}" alt="" loading="lazy">{% endif %}</a>
+    <div style="min-width:0">
+      <a class="n" href="{% url 'studio:job' j.pk %}">{{ j.original_name }}</a>
+      <small>{{ j.created_at|date:"M j, Y H:i" }} · {{ j.get_intensity_display }}</small>
+    </div>
+    <div class="num">{{ j.width }} × {{ j.height }}{% if j.out_width and j.out_width != j.width %}<small>→ {{ j.out_width }} × {{ j.out_height }}</small>{% else %}<small>{{ j.original_bytes|filesizeformat }}</small>{% endif %}</div>
+    <div class="num">
+      {% if j.status == 'done' %}{{ j.quality_before|floatformat:0 }} → {{ j.quality_after|floatformat:0 }} <span class="{{ j.quality_gain|tone }}">({{ j.quality_gain|signed }})</span>
+      {% elif j.status == 'failed' %}<span class="chip bad">Failed</span>
+      {% else %}<span class="chip live"><span class="dot"></span>Processing</span>{% endif %}
+    </div>
+    <div class="num">{{ j.step_count }}</div>
+    <div class="num">{% if j.total_ms %}{{ j.total_ms|ms }}{% else %}-{% endif %}</div>
+    <div class="acts">
+      {% if j.enhanced %}<a class="btn small" href="{% url 'studio:download' j.pk 'png' %}">PNG</a>{% endif %}
+      <form method="post" action="{% url 'studio:delete' j.pk %}" onsubmit="return confirm('Delete this image and its results?');">{% csrf_token %}<button class="btn small danger" type="submit" aria-label="Delete {{ j.original_name }}">Delete</button></form>
+    </div>
+  </div>
+  {% endfor %}
+  {% if page.paginator.num_pages > 1 %}
+  <div class="pager">
+    {% if page.has_previous %}<a class="btn small" href="?page={{ page.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}">Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn small" href="?page={{ page.next_page_number }}&q={{ q|urlencode }}&status={{ status }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <p>{% if q or status %}No images match this filter.{% else %}No images yet.{% endif %}</p>
+    <a class="btn primary" href="{% url 'studio:index' %}">Enhance an image</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

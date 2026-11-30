@@ -1,0 +1,9 @@
+{% extends "studio/base.html" %}
+{% block title %}Not found · PIXELFORGE{% endblock %}
+{% block content %}
+<div class="panel empty-state" style="margin-top:40px">
+  <h1>Not found</h1>
+  <p>This page or image is not on this server. On a temporary deployment, results disappear when the server restarts.</p>
+  <a class="btn primary" href="{% url 'studio:index' %}">Enhance an image</a>
+</div>
+{% endblock %}

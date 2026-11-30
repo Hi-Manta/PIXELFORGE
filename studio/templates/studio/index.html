@@ -1,0 +1,85 @@
+{% extends "studio/base.html" %}
+{% load static studio_extras %}
+{% block title %}PIXELFORGE · Studio{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Enhance an image</h1>
+    <p>Upload a photo. PIXELFORGE measures it, picks classic image-processing algorithms, and shows every step it ran, with the real time each one took.</p>
+  </div>
+</div>
+
+{% if ephemeral %}<div class="flash"><div>Temporary storage: images and results are cleared whenever this server restarts or scales to a new instance. Download what you want to keep.</div></div>{% endif %}
+<div class="studio">
+  <form class="panel" id="upload-form" action="{% url 'studio:upload' %}" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label class="drop" id="drop">
+      <input type="file" name="image" id="file" accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff" data-max-bytes="{{ max_bytes }}" required>
+      <span class="drop-inner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <strong>Drop an image here, or click to choose</strong>
+        <span>JPEG, PNG, WebP, BMP or TIFF · up to {{ max_mb }} MB · up to {{ max_mp }} megapixels</span>
+      </span>
+      <figure class="drop-preview" id="preview"><img alt="" id="preview-img"><figcaption><span id="preview-name"></span><span class="muted num" id="preview-meta"></span></figcaption></figure>
+    </label>
+    <div class="flash" id="upload-error" role="alert" hidden style="margin:16px 20px 0"><div class="error"></div></div>
+    <p class="fineprint" id="upload-note" style="padding-top:14px" hidden></p>
+    <div class="opts">
+      <div class="opt">
+        <span id="int-label">Strength</span>
+        <div class="seg" role="radiogroup" aria-labelledby="int-label">
+          <input type="radio" name="intensity" id="i-subtle" value="subtle"><label for="i-subtle">Subtle</label>
+          <input type="radio" name="intensity" id="i-balanced" value="balanced" checked><label for="i-balanced">Balanced</label>
+          <input type="radio" name="intensity" id="i-strong" value="strong"><label for="i-strong">Strong</label>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="upscale" checked> Upscale small images 2x</label>
+      <button class="btn primary" type="submit" id="go">Enhance image</button>
+    </div>
+    <p class="fineprint">Strength scales every correction. Subtle applies about 65% of the balanced amount, Strong about 140%.</p>
+  </form>
+
+  <aside class="panel toolbox">
+    <h2>Algorithms in the toolbox</h2>
+    <ul>{% for t in toolbox %}<li><span>{{ t.name }}</span><span>{{ t.lib }}</span></li>{% endfor %}</ul>
+    <p class="note">The planner uses fixed thresholds on measured values. It only runs the algorithms an image needs.</p>
+  </aside>
+</div>
+
+{% if stats.count %}
+<div class="stats">
+  <div class="panel stat"><b>{{ stats.count }}</b><span>images enhanced</span></div>
+  <div class="panel stat"><b>{% if stats.avg_gain is not None %}{{ stats.avg_gain|signed }}{% else %}-{% endif %}</b><span>average quality change</span></div>
+  <div class="panel stat"><b>{{ stats.avg_seconds }} s</b><span>average processing time</span></div>
+  <div class="panel stat"><b>{{ stats.steps }}</b><span>algorithm runs</span></div>
+</div>
+{% endif %}
+
+<div class="section-title">
+  <h2>Recent</h2>
+  {% if recent %}<a href="{% url 'studio:history' %}">All history</a>{% endif %}
+</div>
+{% if recent %}
+<div class="cards">
+  {% for j in recent %}
+  <a class="panel jcard" href="{% url 'studio:job' j.pk %}">
+    <div class="thumb">
+      {% if j.thumbnail %}<img src="{% url 'studio:image' j.pk 'thumb' %}" alt="" loading="lazy">
+      {% elif j.status == 'failed' %}<span class="down">Failed</span>
+      {% else %}<span class="pending">Processing…</span>{% endif %}
+    </div>
+    <div class="meta">
+      <span class="name">{{ j.original_name }}</span>
+      <div class="row">
+        <span class="num">{% if j.quality_after is not None %}{{ j.quality_before|floatformat:0 }} → {{ j.quality_after|floatformat:0 }}{% else %}{{ j.width }} × {{ j.height }}{% endif %}</span>
+        {% if j.quality_gain is not None %}<span class="chip {% if j.quality_gain > 0.4 %}good{% endif %} num">{{ j.quality_gain|signed }}</span>{% endif %}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty-state"><p>Nothing here yet. Your first enhanced image will appear in this list.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'studio/js/upload.js' %}"></script>{% endblock %}

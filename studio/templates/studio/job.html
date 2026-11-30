@@ -1,0 +1,95 @@
+{% extends "studio/base.html" %}
+{% load static studio_extras %}
+{% block title %}{{ job.original_name }} · PIXELFORGE{% endblock %}
+{% block content %}
+<div class="job-head">
+  <div style="min-width:0">
+    <h1>{{ job.original_name }}</h1>
+    <div class="job-meta" id="job-meta"></div>
+  </div>
+  <div class="job-actions">
+    <details class="pop">
+      <summary class="btn">Run again</summary>
+      <form class="pop-body" method="post" action="{% url 'studio:reprocess' job.pk %}">
+        {% csrf_token %}
+        <div class="opt">
+          <span id="re-int">Strength</span>
+          <div class="seg" role="radiogroup" aria-labelledby="re-int">
+            <input type="radio" name="intensity" id="r-subtle" value="subtle" {% if job.intensity == 'subtle' %}checked{% endif %}><label for="r-subtle">Subtle</label>
+            <input type="radio" name="intensity" id="r-balanced" value="balanced" {% if job.intensity == 'balanced' %}checked{% endif %}><label for="r-balanced">Balanced</label>
+            <input type="radio" name="intensity" id="r-strong" value="strong" {% if job.intensity == 'strong' %}checked{% endif %}><label for="r-strong">Strong</label>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" name="upscale" {% if job.allow_upscale %}checked{% endif %}> Upscale small images 2x</label>
+        <button class="btn primary" type="submit">Process original again</button>
+      </form>
+    </details>
+    <form class="inline-form" method="post" action="{% url 'studio:delete' job.pk %}" onsubmit="return confirm('Delete this image and its results?');">
+      {% csrf_token %}<button class="btn danger" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="stage">
+  <section class="panel cmp pending" id="cmp" data-mode="slider" style="--ar: {{ job.width }} / {{ job.height }}; --pos: 50%">
+    <div class="cmp-bar">
+      <div class="seg" role="group" aria-label="Comparison view">
+        <button type="button" data-mode="slider" aria-pressed="true">Slider</button>
+        <button type="button" data-mode="side" aria-pressed="false">Side by side</button>
+        <button type="button" data-mode="flip" aria-pressed="false">Hold to flip</button>
+      </div>
+      <span class="hint" id="cmp-hint">Drag anywhere on the image</span>
+    </div>
+    <div class="cmp-wrap">
+      <div class="cmp-stage" id="stage" tabindex="-1">
+        <div class="pane before"><img id="img-before" src="{% url 'studio:image' job.pk 'original' %}" alt="Original image"><span class="tag">Original</span></div>
+        <div class="pane after"><img id="img-after" alt="Enhanced image"><span class="tag">Enhanced</span></div>
+        <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Comparison position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></i></div>
+        <div class="scan" aria-hidden="true"></div>
+        <span class="chip live scan-label"><span class="dot"></span><span id="scan-text">Working…</span></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="side">
+    <section class="panel score" aria-live="polite">
+      <div class="score-top">
+        <div class="score-big num" id="score-after">–<small>/100</small></div>
+        <span class="chip" id="score-rating">Measuring</span>
+      </div>
+      <div class="track" id="track"><div class="fill" id="track-fill" style="width:0"></div><div class="mark" id="track-mark" data-label="Before" style="left:0"></div></div>
+      <div class="score-legend"><span id="score-before-label">Quality score</span><span id="score-delta" class="num"></span></div>
+    </section>
+    <section class="panel issues" id="issues"><h2>Issues found</h2><p class="empty">Analysing…</p></section>
+  </div>
+</div>
+
+<section class="panel pipe" id="pipe">
+  <div class="panel-head">
+    <h2>Processing pipeline</h2>
+    <div class="pipe-sum" id="pipe-sum"></div>
+  </div>
+  <div style="padding-top:16px"><div class="strip" id="strip" aria-hidden="true"></div></div>
+  <div class="legend" id="legend"></div>
+  <ol class="steps" id="steps"></ol>
+</section>
+
+<div class="panel fail" id="fail" hidden><b>Processing failed</b><p id="fail-text"></p><p class="muted">Use “Run again” to retry, or upload a different file.</p></div>
+
+<section class="panel tabs" id="tabs">
+  <div class="tablist" role="tablist" aria-label="Details">
+    <button role="tab" id="t-analysis" aria-selected="true" aria-controls="p-analysis">Image analysis</button>
+    <button role="tab" id="t-decisions" aria-selected="false" aria-controls="p-decisions" tabindex="-1">Algorithm choices</button>
+    <button role="tab" id="t-downloads" aria-selected="false" aria-controls="p-downloads" tabindex="-1">Downloads</button>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="p-analysis" aria-labelledby="t-analysis"></div>
+  <div class="tabpanel" role="tabpanel" id="p-decisions" aria-labelledby="t-decisions" hidden></div>
+  <div class="tabpanel" role="tabpanel" id="p-downloads" aria-labelledby="t-downloads" hidden></div>
+</section>
+
+{{ job_data|json_script:"job-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'studio/js/compare.js' %}"></script>
+<script src="{% static 'studio/js/job.js' %}"></script>
+{% endblock %}
